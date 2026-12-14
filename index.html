@@ -114,6 +114,19 @@ input,select{font:inherit;color:var(--ink)}
 .bc .ln.tot{border-top:1px solid var(--line);margin-top:6px;padding-top:10px;color:var(--ink);font-weight:700;font-size:18px}
 .bc .ln.neg b{color:var(--neg)}
 .bc .drift{margin-top:10px;padding:10px 12px;border-radius:12px;font-size:13px;line-height:1.45}
+.lock{position:fixed;inset:0;background:var(--bg);z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;padding:24px}
+.lock.on{display:flex}
+.lock h2{margin:0 0 6px;font-size:20px}
+.lock p{margin:0 0 22px;color:var(--mute);font-size:14px;min-height:20px}
+.dots{display:flex;gap:16px;margin-bottom:28px}
+.dots i{width:16px;height:16px;border-radius:50%;border:2px solid var(--mute)}
+.dots i.f{background:var(--acc);border-color:var(--acc)}
+.dots.shake{animation:sh .3s}
+@keyframes sh{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+.pad{display:grid;grid-template-columns:repeat(3,76px);gap:14px}
+.pad button{height:76px;border-radius:50%;background:var(--card);border:1px solid var(--line);font-size:28px;font-weight:500}
+.pad button:active{background:var(--acc-soft)}
+.pad .sp{visibility:hidden}
 .toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:99px;font-size:14px;z-index:30;opacity:0;pointer-events:none;transition:opacity .2s}
 .toast.on{opacity:1}
 .hide{display:none!important}
@@ -128,6 +141,7 @@ textarea{width:100%;min-height:90px;border-radius:12px;border:1px solid var(--li
   <button data-t="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.5-2-3.4-2.3 1a7 7 0 0 0-2-1.2L14.2 3h-4l-.4 2.7a7 7 0 0 0-2 1.2l-2.3-1-2 3.4 2 1.5a7 7 0 0 0 0 2.4l-2 1.5 2 3.4 2.3-1a7 7 0 0 0 2 1.2l.4 2.7h4l.4-2.7a7 7 0 0 0 2-1.2l2.3 1 2-3.4-2-1.5c.1-.4.1-.8.1-1.2z"/></svg>Settings</button>
 </nav>
 
+<div class="lock" id="lock"><h2 id="lt">Enter passcode</h2><p id="lm"></p><div class="dots" id="dots"><i></i><i></i><i></i><i></i></div><div class="pad" id="pad"></div></div>
 <div class="sheetbg" id="sbg"><div class="sheet" id="sheet"></div></div>
 <div class="toast" id="toast"></div>
 
@@ -262,7 +276,7 @@ function allView(list){
 }
 function setView(list){
   var h='<div class="top"><h1>Settings</h1></div><div class="card set"><b>Put it on your phone</b><p style="margin-top:6px">iPhone: open this page in Safari, tap Share, then Add to Home Screen. Android: Chrome menu, then Add to Home screen or Install app.</p><p>Your entries save automatically to your account, so they follow you across devices. A copy is also kept on each device.</p></div>';
-  h+='<div class="sec"><h2>Backup</h2></div><div class="card set"><p>Copy a backup of everything, or paste one to restore.</p><div class="btns"><button data-a="export">Show backup</button><button data-a="import">Restore backup</button></div><textarea id="bk" class="hide" spellcheck="false"></textarea><div class="btns hide" id="bkgo"><button class="pri" data-a="dorestore">Restore from text</button></div></div>';
+  h+='<div class="sec"><h2>Passcode</h2></div><div class="card set"><p>The app asks for a 4 digit passcode each time you open it, and after a minute away.</p><div class="btns"><button data-a="lockNow">Lock now</button><button data-a="chgpin">Change passcode</button></div></div><div class="sec"><h2>Backup</h2></div><div class="card set"><p>Copy a backup of everything, or paste one to restore.</p><div class="btns"><button data-a="export">Show backup</button><button data-a="import">Restore backup</button></div><textarea id="bk" class="hide" spellcheck="false"></textarea><div class="btns hide" id="bkgo"><button class="pri" data-a="dorestore">Restore from text</button></div></div>';
   h+='<div class="sec"><h2>Reset</h2></div><div class="card set"><p>Replace everything with the pay periods from your original Numbers sheet.</p><div class="btns"><button class="del" data-a="reseed">Reset to original</button></div></div>';
   h+='<p class="note" style="margin-top:14px">Rules from your sheet: Support, bills and envelopes come out of each pay. Whatever is left carries into the next pay. Envelopes hold their full budget until you spend more than that.</p>';
   return h;
@@ -316,6 +330,8 @@ document.addEventListener("click",function(ev){
   var a=t.dataset.a,list=sorted(),i,p;
   if(a==="editbill"||a==="delspend"){ev.stopPropagation()}
   switch(a){
+    case"lockNow":showLock("enter");break;
+    case"chgpin":showLock("verify");break;
     case"seed":seedAll();break;
     case"prev":case"next":i=list.map(function(x){return x.id}).indexOf(S.cur)+(a==="next"?1:-1);if(list[i]){S.cur=list[i].id;render();window.scrollTo(0,0)}break;
     case"spend":spendSheet(t.dataset.k);break;
@@ -352,6 +368,41 @@ document.getElementById("tabs").addEventListener("click",function(e){var b=e.tar
 
 /* ---------- home screen icon ---------- */
 try{var c=document.createElement("canvas");c.width=c.height=180;var g=c.getContext("2d");g.fillStyle="#1f6f55";g.fillRect(0,0,180,180);g.fillStyle="#fff";g.font="bold 110px -apple-system,Helvetica,Arial";g.textAlign="center";g.textBaseline="middle";g.fillText("$",90,96);var l=document.createElement("link");l.rel="apple-touch-icon";l.href=c.toDataURL("image/png");document.head.appendChild(l)}catch(e){}
+
+/* ---------- passcode lock ---------- */
+var PIN_DEFAULT="5d75a4682db3f563a1091971f7b1d6cf304717f3a7a2dee1de377982ef34a568",PINKEY="pb-pin-hash",lk=document.getElementById("lock"),buf="",mode="enter",newBuf="";
+function pinHash(p){var data=new TextEncoder().encode("paycheck-budget:"+p);return crypto.subtle.digest("SHA-256",data).then(function(b){return Array.prototype.map.call(new Uint8Array(b),function(x){return x.toString(16).padStart(2,"0")}).join("")})}
+function storedHash(){try{return localStorage.getItem(PINKEY)||PIN_DEFAULT}catch(e){return PIN_DEFAULT}}
+function paintDots(){Array.prototype.forEach.call(document.querySelectorAll("#dots i"),function(d,i){d.classList.toggle("f",i<buf.length)})}
+function setMsg(t,m){document.getElementById("lt").textContent=t;document.getElementById("lm").textContent=m||""}
+function showLock(m){mode=m;buf="";newBuf="";paintDots();lk.classList.add("on");document.body.style.overflow="hidden";
+  setMsg(m==="verify"?"Current passcode":"Enter passcode","")}
+function hideLock(){lk.classList.remove("on");document.body.style.overflow=""}
+function bad(msg){var d=document.getElementById("dots");d.classList.add("shake");setTimeout(function(){d.classList.remove("shake")},320);buf="";paintDots();document.getElementById("lm").textContent=msg||"Try again"}
+function submitPin(){
+  var p=buf;
+  if(mode==="enter"||mode==="verify"){
+    pinHash(p).then(function(h){
+      if(h===storedHash()){buf="";paintDots();if(mode==="enter")hideLock();else{mode="new";setMsg("New passcode","Choose 4 digits")}}
+      else bad("Wrong passcode");
+    }).catch(function(){bad("Passcode check not available")});
+  }else if(mode==="new"){newBuf=p;buf="";paintDots();mode="confirm";setMsg("Confirm passcode","Enter it once more")}
+  else if(mode==="confirm"){
+    if(p!==newBuf){mode="new";newBuf="";bad("They did not match, start again");setMsg("New passcode","Choose 4 digits");return}
+    pinHash(p).then(function(h){try{localStorage.setItem(PINKEY,h)}catch(e){}hideLock();toast("Passcode changed on this device")});
+  }
+}
+(function(){
+  var pad=document.getElementById("pad"),keys=["1","2","3","4","5","6","7","8","9","","0","x"];
+  keys.forEach(function(k){var b=document.createElement("button");b.type="button";if(k===""){b.className="sp";b.tabIndex=-1}else if(k==="x"){b.innerHTML="&#9003;";b.setAttribute("aria-label","Delete");b.dataset.k="x"}else{b.textContent=k;b.dataset.k=k}pad.appendChild(b)});
+  pad.addEventListener("click",function(e){var b=e.target.closest("button");if(!b||!b.dataset.k)return;
+    if(b.dataset.k==="x"){buf=buf.slice(0,-1);paintDots();return}
+    if(buf.length>=4)return;buf+=b.dataset.k;paintDots();if(buf.length===4)setTimeout(submitPin,120)});
+  document.addEventListener("keydown",function(e){if(!lk.classList.contains("on"))return;if(/^\d$/.test(e.key)){if(buf.length<4){buf+=e.key;paintDots();if(buf.length===4)setTimeout(submitPin,120)}}else if(e.key==="Backspace"){buf=buf.slice(0,-1);paintDots()}});
+  var hiddenAt=0;
+  document.addEventListener("visibilitychange",function(){if(document.hidden)hiddenAt=Date.now();else if(hiddenAt&&Date.now()-hiddenAt>60000&&!lk.classList.contains("on"))showLock("enter")});
+  showLock("enter");
+})();
 
 /* ---------- boot ---------- */
 lsLoad();
